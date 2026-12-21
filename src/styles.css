@@ -135,3 +135,13 @@ ol.steps li .right { float: right; }
   .cycle-bar { grid-template-columns: 1fr auto; }
   .cycle-bar .bar { grid-column: 1 / -1; grid-row: 2; }
 }
+
+/* Leakage: sortable headers, view toggle, search */
+.leak-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 12px; }
+.leak-tools .tabs { margin: 0; }
+.leak-tools input[type="search"] { width: 260px; }
+th button.sort { min-height: 0; padding: 0; border: 0; font: inherit; color: inherit; gap: 4px; }
+th button.sort:hover { color: var(--ink); }
+th.n button.sort { margin-left: auto; }
+th .arrow { font-size: 10px; opacity: .45; }
+th .arrow.on { opacity: 1; color: var(--ink); }

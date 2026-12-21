@@ -1,6 +1,6 @@
 // Thin client for the local API (proxied by Vite to 127.0.0.1:5174).
 import type { ColumnMapping } from "../domain/csv/mapping.ts";
-import type { AppState } from "../domain/types.ts";
+import type { AppState, TxnType } from "../domain/types.ts";
 
 async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
   const res = await fetch(url, {
@@ -23,6 +23,8 @@ export const api = {
   update: <T,>(table: Table, id: number, row: Record<string, unknown>) => req<T>("PUT", `/api/${table}/${id}`, row),
   remove: (table: Table, id: number) => req<{ deleted: number }>("DELETE", `/api/${table}/${id}`),
   setSetting: (key: string, value: string) => req("PUT", `/api/settings/${key}`, { value }),
+  bulkUpdateTransactions: (ids: number[], change: { category_id?: number | null; leakage_ack?: 0 | 1; type?: TxnType }) =>
+    req<{ changed: number }>("POST", "/api/transactions/bulk", { ids, ...change }),
   reapplyRules: () => req<{ changed: number }>("POST", "/api/rules/reapply"),
   clearData: () => req("POST", "/api/admin/clear-data"),
   importPreview: (body: ImportRequest) => req<ImportPreview>("POST", "/api/import/preview", body),

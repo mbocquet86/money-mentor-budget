@@ -167,6 +167,12 @@ It leaks when it:
 - is uncategorised, or
 - is in a category with no allowance and isn't linked to a bill.
 
+The leakage table (`src/pages/LeakageTable.tsx`) sorts by any column and can group
+similar items (`groupLeaks`: by the rule's merchant name, else the cleaned description).
+Changing a group's category, or marking it as a transfer between your own accounts,
+updates every item and (optionally) saves a `contains` merchant rule, priority 50, using
+the shared start of the descriptions (`sharedPattern`).
+
 ### CSV duplicates (`src/domain/csv/hash.ts`)
 Each row gets `row_hash = SHA-256("account_id|posted_date|amount_cents|lowercased
 single-spaced description|occurrence")`. The occurrence number (1, 2, …) counts
@@ -221,6 +227,7 @@ Indexes: `transactions(account_id, posted_date)`, `transactions(type, posted_dat
 | `GET /backup/json` · `GET /backup/csv` | Download a backup |
 | `POST /backup/snapshot` | Write `.db` + JSON + CSV copies into `data\backups` |
 | `POST /backup/restore` | Replace all data from a JSON backup |
+| `POST /transactions/bulk` | `{ids, category_id?, type?, leakage_ack?}`: change many transactions at once (leakage "apply to all") |
 | `POST /rules/reapply` | Re-run merchant rules over existing transactions |
 | `POST /admin/clear-data` | Remove accounts, transactions, bills, allowances, pay (keeps categories, rules, CSV layouts) |
 

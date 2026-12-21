@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
 import { api } from "../api/client.ts";
-import { LEAK_LABEL } from "../domain/allowances.ts";
 import { computeDashboard } from "../domain/derived.ts";
 import { formatAUD } from "../domain/money.ts";
 import type { Allowance } from "../domain/types.ts";
+import { LeakageTable } from "./LeakageTable.tsx";
 import { AuDate, Bar, EditableTable, Money, ROLLOVER_LABEL, Section, opts, useApp, type FieldSpec } from "../ui.tsx";
 
 export default function Allowances() {
@@ -27,15 +27,6 @@ export default function Allowances() {
     try { await api.update("categories", categoryId, { allowance_id: allowanceId ? Number(allowanceId) : null }); await reload(); }
     catch (e) { notify((e as Error).message, "error"); }
   };
-  const accept = async (txnId: number) => {
-    try { await api.update("transactions", txnId, { leakage_ack: 1 }); await reload(); notify("Accepted: no longer counted as leakage"); }
-    catch (e) { notify((e as Error).message, "error"); }
-  };
-  const recategorise = async (txnId: number, categoryId: string) => {
-    try { await api.update("transactions", txnId, { category_id: categoryId ? Number(categoryId) : null }); await reload(); }
-    catch (e) { notify((e as Error).message, "error"); }
-  };
-
   const perCycle = d.allowances.reduce((s, a) => s + a.allowance.amount_cents * (a.allowance.frequency === "weekly" ? 2 : 1), 0);
 
   return (
@@ -81,30 +72,8 @@ export default function Allowances() {
         ))}
       </Section>
 
-      <Section title={`Leakage (${d.leaks.length})`} intro="Withdrawals outside the plan: spending from the offset or loan directly, uncategorised spending, or categories with no allowance. Recategorise it into an allowance, or accept it as a one-off.">
-        {d.leaks.length === 0 ? <p className="muted">Nothing leaking.</p> : (
-          <table className="stack">
-            <thead><tr><th>Date</th><th>Description</th><th>Account</th><th>Why</th><th className="n">Amount</th><th>Category</th><th /></tr></thead>
-            <tbody>
-              {[...d.leaks].reverse().map((l) => (
-                <tr key={l.txn.id}>
-                  <td><AuDate iso={l.txn.posted_date} /></td>
-                  <td>{l.txn.description}</td>
-                  <td>{state.accounts.find((a) => a.id === l.txn.account_id)?.name}</td>
-                  <td><span className="pill warn">{LEAK_LABEL[l.reason]}</span></td>
-                  <td className="n"><Money cents={l.txn.amount_cents} /></td>
-                  <td>
-                    <select value={l.txn.category_id ?? ""} onChange={(e) => recategorise(l.txn.id, e.target.value)} aria-label="Category">
-                      <option value="">Uncategorised</option>
-                      {state.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                    </select>
-                  </td>
-                  <td><button onClick={() => accept(l.txn.id)}>Accept</button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+      <Section title={`Leakage (${d.leaks.length})`} intro="Withdrawals outside the plan: spending from the offset or loan directly, uncategorised spending, or categories with no allowance. Recategorise it into an allowance, or accept it as a one-off. Group similar to fix a repeat charge, such as every Netflix payment, in one go.">
+        <LeakageTable leaks={d.leaks} />
       </Section>
 
       <Section title="Which categories draw on which allowance" intro="Spending in a category counts against its allowance. Categories with no allowance count as leakage.">

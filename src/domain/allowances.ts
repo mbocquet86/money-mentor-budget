@@ -13,6 +13,7 @@
 
 import { addDays, maxDate, type IsoDate } from "./dates.ts";
 import { cycleFor, type Cycle } from "./payCycles.ts";
+import { cleanMerchant } from "./csv/rules.ts";
 import { isSpending } from "./sweep.ts";
 import type { Account, Allowance, Bill, Category, Transaction } from "./types.ts";
 
@@ -134,3 +135,46 @@ export const LEAK_LABEL: Record<LeakageReason, string> = {
   uncategorised: "Not categorised",
   spent_from_loan_or_offset: "Spent straight from offset/loan",
 };
+
+/** Leaks that look like the same merchant ("NETFLIX.COM 1234" and "Netflix.com 5678"). */
+export interface LeakGroup {
+  key: string;
+  label: string;
+  /** A "contains" pattern every description in the group shares, for a merchant rule. */
+  pattern: string;
+  leaks: Leak[];
+  totalCents: number;
+  lastDate: IsoDate;
+}
+
+/** Grouping key: the merchant a rule assigned ("Woolworths" for every store), otherwise the
+ *  cleaned description, ignoring case, store numbers and card noise. */
+export function similarKey(description: string, merchant?: string | null): string {
+  return (merchant?.trim() || cleanMerchant(description)).toLowerCase();
+}
+
+/** Longest shared start of the descriptions (lower case), cut back to a whole word. */
+export function sharedPattern(descriptions: string[]): string {
+  const ds = descriptions.map((d) => d.toLowerCase().replace(/\s+/g, " ").trim());
+  let p = ds[0] ?? "";
+  for (const d of ds) while (p && !d.startsWith(p)) p = p.slice(0, -1);
+  if (ds.some((d) => d.length > p.length && /\w/.test(d[p.length]) && /\w$/.test(p))) p = p.replace(/\S+$/, "");
+  p = p.replace(/[\s/*#:.-]+$/, "").trim();
+  return p.length >= 3 ? p : similarKey(descriptions[0] ?? "").split(" ")[0] ?? "";
+}
+
+export function groupLeaks(leaks: Leak[]): LeakGroup[] {
+  const by = new Map<string, Leak[]>();
+  for (const l of leaks) {
+    const k = similarKey(l.txn.description, l.txn.merchant);
+    by.set(k, [...(by.get(k) ?? []), l]);
+  }
+  return [...by.entries()].map(([key, ls]) => ({
+    key,
+    label: ls[ls.length - 1].txn.merchant?.trim() || cleanMerchant(ls[ls.length - 1].txn.description),
+    pattern: sharedPattern(ls.map((l) => l.txn.description)),
+    leaks: ls,
+    totalCents: ls.reduce((s, l) => s + l.txn.amount_cents, 0),
+    lastDate: ls.reduce((m, l) => (l.txn.posted_date > m ? l.txn.posted_date : m), ls[0].txn.posted_date),
+  }));
+}

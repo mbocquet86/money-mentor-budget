@@ -14,6 +14,7 @@ import { seed } from "./db/seed.ts";
 import { backupRoutes, TABLE_ORDER } from "./routes/backup.ts";
 import { BadRequest, crudRoutes, upsertSetting } from "./routes/crud.ts";
 import { importRoutes } from "./routes/importer.ts";
+import { TXN_TYPES } from "../src/domain/types.ts";
 
 const PORT = Number(process.env.API_PORT ?? 5174);
 const db = openDb();
@@ -70,6 +71,33 @@ app.post("/api/rules/reapply", async (c) => {
       if (r.category_id !== t.category_id || r.type !== t.type) { upd.run(r.category_id, r.type, r.merchant, t.id); changed++; }
     }
   });
+  return c.json({ changed });
+});
+
+/** Update many transactions at once: recategorise or accept a whole group of leakage. */
+app.post("/api/transactions/bulk", async (c) => {
+  const body = (await c.req.json()) as { ids?: unknown; category_id?: unknown; leakage_ack?: unknown; type?: unknown };
+  const ids = Array.isArray(body.ids) ? body.ids : [];
+  if (!ids.length || !ids.every((n) => Number.isInteger(n) && (n as number) > 0)) throw new BadRequest("No transactions chosen");
+  const sets: string[] = [];
+  const vals: (number | string | null)[] = [];
+  if ("category_id" in body) {
+    const cat = body.category_id;
+    if (cat !== null && !(Number.isInteger(cat) && all(db, "SELECT id FROM categories WHERE id = ?", cat as number).length)) throw new BadRequest("Unknown category");
+    sets.push("category_id = ?"); vals.push(cat as number | null);
+  }
+  if ("leakage_ack" in body) {
+    if (body.leakage_ack !== 0 && body.leakage_ack !== 1) throw new BadRequest("leakage_ack must be 0 or 1");
+    sets.push("leakage_ack = ?"); vals.push(body.leakage_ack);
+  }
+  if ("type" in body) {
+    if (!(TXN_TYPES as readonly unknown[]).includes(body.type)) throw new BadRequest("Unknown transaction type");
+    sets.push("type = ?"); vals.push(body.type as string);
+  }
+  if (!sets.length) throw new BadRequest("Nothing to change");
+  const stmt = db.prepare(`UPDATE transactions SET ${sets.join(", ")} WHERE id = ?`);
+  let changed = 0;
+  tx(db, () => { for (const id of ids as number[]) changed += Number(stmt.run(...vals, id).changes); });
   return c.json({ changed });
 });
 

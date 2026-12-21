@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowancePeriods, carryOut, findLeakage, remainingThisPayCycle } from "../src/domain/allowances.ts";
+import { allowancePeriods, carryOut, findLeakage, groupLeaks, remainingThisPayCycle, sharedPattern } from "../src/domain/allowances.ts";
 import { cycleFor } from "../src/domain/payCycles.ts";
 import type { Account, Allowance, Category, Transaction, TxnType } from "../src/domain/types.ts";
 
@@ -134,5 +134,46 @@ describe("leakage", () => {
   it("skips spending the user has accepted", () => {
     const garden = { ...spend("2026-10-02", 89, "expense", 20), leakage_ack: 1 };
     expect(findLeakage([garden], categories, accounts)).toEqual([]);
+  });
+});
+
+describe("grouping similar leakage", () => {
+  const leak = (date: string, description: string, dollars: number) => ({ txn: { ...spend(date, dollars, "expense", null), description }, reason: "uncategorised" as const });
+
+  it("groups the same merchant across case, store numbers and references", () => {
+    const groups = groupLeaks([
+      leak("2026-10-05", "NETFLIX.COM 1234 SYDNEY", 22.99),
+      leak("2026-11-05", "Netflix.com 5678 Sydney", 22.99),
+      leak("2026-12-05", "NETFLIX.COM 9012 SYDNEY", 22.99),
+      leak("2026-12-20", "WOOLWORTHS/10 SHUTER AVE THURGOONA", 195.67),
+      leak("2026-12-01", "Woolworths/10 Shuter Ave Thurgoona AU", 42.20),
+      leak("2026-12-20", "Payment To Sarah splurge", 8),
+    ]);
+    const by = Object.fromEntries(groups.map((g) => [g.key, g]));
+    expect(groups).toHaveLength(3);
+    expect(by["netflix.com sydney"].leaks).toHaveLength(3);
+    expect(by["netflix.com sydney"].totalCents).toBe(-6897);
+    expect(by["netflix.com sydney"].lastDate).toBe("2026-12-05");
+    expect(by["netflix.com sydney"].pattern).toBe("netflix.com");
+    expect(by["woolworths shuter ave"].leaks).toHaveLength(2);
+    expect(by["woolworths shuter ave"].pattern).toBe("woolworths/10 shuter ave thurgoona");
+  });
+
+  it("groups every store of a merchant a rule has already named", () => {
+    const a = leak("2026-12-01", "WOOLWORTHS/10 SHUTER AVE THURGOONA", 50);
+    const b = leak("2026-12-02", "Woolworths/princes Hwy & Narooma AU", 30);
+    a.txn.merchant = "Woolworths"; b.txn.merchant = "Woolworths";
+    const groups = groupLeaks([a, b]);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].label).toBe("Woolworths");
+    expect(groups[0].pattern).toBe("woolworths");
+  });
+
+  it("builds a rule pattern every description contains, cut back to whole words", () => {
+    const ps = ["Spotify P1A2B3 Sydney", "SPOTIFY P9Z8Y7 SYDNEY"];
+    const p = sharedPattern(ps);
+    expect(p).toBe("spotify");
+    for (const d of ps) expect(d.toLowerCase()).toContain(p);
+    expect(sharedPattern(["Kmart 1110 Albury AU"])).toBe("kmart 1110 albury au");
   });
 });
