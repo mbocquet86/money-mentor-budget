@@ -1,6 +1,6 @@
 // npm run db:migrate | db:seed | db:reset
 import { existsSync, rmSync } from "node:fs";
-import { DB_PATH, migrate, openDb } from "./connection.ts";
+import { DB_PATH, isNewDatabase, migrate, openDb } from "./connection.ts";
 import { seed } from "./seed.ts";
 
 const cmd = process.argv[2];
@@ -19,6 +19,10 @@ function run() {
   const applied = migrate(db);
   console.log(applied.length ? `Applied migrations: ${applied.join(", ")}` : "Schema up to date.");
   if (cmd === "seed" || cmd === "reset") {
+    if (!isNewDatabase(db)) {
+      db.close();
+      throw new Error("This database already has data, so sample data wasn't loaded. To start over with sample data, stop `npm run dev` and run `npm run db:reset` (this deletes everything in it).");
+    }
     const r = seed(db);
     console.log(`Seeded ${r.transactions} sample transactions.`);
     console.log(`Sample CSV to try the importer: ${r.samplePath}`);

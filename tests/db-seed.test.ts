@@ -1,6 +1,6 @@
 // Integration test: schema migration + seed data against an in-memory SQLite DB.
 import { describe, expect, it } from "vitest";
-import { all, migrate, openDb } from "../server/db/connection.ts";
+import { all, isNewDatabase, migrate, openDb } from "../server/db/connection.ts";
 import { seed } from "../server/db/seed.ts";
 import { computeDashboard } from "../src/domain/derived.ts";
 import { spendingTotalCents } from "../src/domain/sweep.ts";
@@ -62,5 +62,21 @@ describe("seed data", () => {
     expect(d.effectiveLoanCents).toBe(d.loanOwedCents - d.offsetCents);
     expect(d.leaks.length).toBe(6);
     expect(d.allowances.map((a) => a.allowance.name)).toEqual(["Groceries", "Fuel & transport", "Bills", "Personal"]);
+  });
+});
+
+describe("auto-seeding", () => {
+  it("only treats a never-used database as new, so cleared data is not re-seeded", () => {
+    const db = openDb(":memory:");
+    migrate(db);
+    expect(isNewDatabase(db)).toBe(true);
+    seed(db, TODAY);
+    expect(isNewDatabase(db)).toBe(false);
+    // What Settings → Clear data removes; settings, categories, rules and CSV layouts stay.
+    db.exec("PRAGMA foreign_keys = OFF");
+    for (const t of ["transactions", "import_batches", "bills", "pay_schedules", "loan_rates", "loans", "accounts"]) db.exec(`DELETE FROM ${t}`);
+    db.exec("UPDATE categories SET allowance_id = NULL; DELETE FROM allowances;");
+    expect(all<{ n: number }>(db, "SELECT COUNT(*) AS n FROM accounts")[0].n).toBe(0);
+    expect(isNewDatabase(db)).toBe(false);
   });
 });

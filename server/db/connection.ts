@@ -69,3 +69,9 @@ export function all<T>(db: DB, sql: string, ...params: Param[]): T[] {
 export function get<T>(db: DB, sql: string, ...params: Param[]): T | undefined {
   return db.prepare(sql).get(...params) as T | undefined;
 }
+
+/** True only for a database that has never been used: no settings saved yet.
+ *  "Clear data" keeps settings, so a cleared database is not re-seeded. */
+export function isNewDatabase(db: DB): boolean {
+  return all<{ n: number }>(db, "SELECT COUNT(*) AS n FROM settings")[0].n === 0;
+}

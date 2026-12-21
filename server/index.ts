@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
-import { DB_PATH, PROJECT_ROOT, all, migrate, openDb, tx } from "./db/connection.ts";
+import { DB_PATH, PROJECT_ROOT, all, isNewDatabase, migrate, openDb, tx } from "./db/connection.ts";
 import { seed } from "./db/seed.ts";
 import { backupRoutes, TABLE_ORDER } from "./routes/backup.ts";
 import { BadRequest, crudRoutes, upsertSetting } from "./routes/crud.ts";
@@ -18,7 +18,7 @@ import { importRoutes } from "./routes/importer.ts";
 const PORT = Number(process.env.API_PORT ?? 5174);
 const db = openDb();
 migrate(db);
-if (all<{ n: number }>(db, "SELECT COUNT(*) AS n FROM accounts")[0].n === 0 && process.env.MMB_NO_SEED !== "1") {
+if (isNewDatabase(db) && process.env.MMB_NO_SEED !== "1") {
   const r = seed(db);
   console.log(`New database: loaded ${r.transactions} sample transactions. Sample CSV: ${r.samplePath}`);
 }
