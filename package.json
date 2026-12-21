@@ -1,0 +1,42 @@
+{
+  "name": "money-mentor-budget",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Local-first cash-flow sweep and home-loan debt elimination tracker (AUD)",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c blue,green \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "tsx watch --no-warnings=ExperimentalWarning server/index.ts",
+    "dev:web": "vite",
+    "build": "tsc -p . && vite build",
+    "start": "tsx --no-warnings=ExperimentalWarning server/index.ts --serve-dist",
+    "db:migrate": "tsx --no-warnings=ExperimentalWarning server/db/cli.ts migrate",
+    "db:seed": "tsx --no-warnings=ExperimentalWarning server/db/cli.ts seed",
+    "db:reset": "tsx --no-warnings=ExperimentalWarning server/db/cli.ts reset",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p .",
+    "preview": "npm run build && npm start"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.13",
+    "hono": "^5.0.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "recharts": "^3.11.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}
