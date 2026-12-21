@@ -45,7 +45,8 @@ export function formatAuDate(iso: IsoDate): string {
  * dates such as 31/02/2026.
  */
 export function parseAuDate(input: string): IsoDate | null {
-  const s = (input ?? "").trim();
+  // Some exports (e.g. ubank) put the time first: "12:02 20-12-26". Drop a leading time.
+  const s = (input ?? "").trim().replace(/^\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]\.?m\.?)?[\s,T]+/i, "");
   let m: RegExpExecArray | null;
   let y: number, mo: number, d: number;
   if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})\b/.exec(s))) {

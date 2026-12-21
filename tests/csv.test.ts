@@ -13,6 +13,12 @@ describe("Australian dates", () => {
     expect(parseAuDate("3/1/26")).toBe("2026-01-03");
     expect(parseAuDate("21-Dec-2026")).toBe("2026-12-21");
     expect(parseAuDate("21 Dec 26")).toBe("2026-12-21");
+    // ubank exports: time after the date, or time first with a 2-digit year
+    expect(parseAuDate("9/12/2026 22:13")).toBe("2026-12-09");
+    expect(parseAuDate("12:02 20-12-26")).toBe("2026-12-20");
+    expect(parseAuDate("00:31 18-12-26")).toBe("2026-12-18");
+    expect(parseAuDate("9:05 pm 1/2/2026")).toBe("2026-02-01");
+    expect(parseAuDate("12:02 31-02-26")).toBeNull();
     expect(parseAuDate("2026-12-21")).toBe("2026-12-21");
     expect(parseAuDate("05/11/2026 14:32")).toBe("2026-11-05");
   });
